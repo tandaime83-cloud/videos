@@ -1,0 +1,44 @@
+name: Import d'images
+
+# Telecharge les images listees dans imports/*.txt (une ligne : chemin_cible|url),
+# les enregistre dans le depot puis supprime la liste.
+
+on:
+  push:
+    paths:
+      - "imports/*.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Telecharger les images
+        run: |
+          shopt -s nullglob
+          for liste in imports/*.txt; do
+            while IFS='|' read -r cible url; do
+              [ -z "$cible" ] && continue
+              mkdir -p "$(dirname "$cible")"
+              curl -sSfL -o "$cible" "$url"
+              echo "Importe : $cible"
+            done < "$liste"
+            git rm -q "$liste"
+          done
+          git add -A
+
+      - name: Enregistrer
+        run: |
+          git config user.name "import-automatique"
+          git config user.email "actions@users.noreply.github.com"
+          if git diff --cached --quiet; then
+            echo "Rien a importer."
+          else
+            git commit -m "Import d'images"
+            git push
+          fi
